@@ -4,18 +4,12 @@ namespace App\Jobs;
 
 use App\Models\Media;
 use App\Models\MediaUserWatched;
-use App\Models\User;
 use App\Models\UserAssignment;
-use App\Jobs\AssignMediaToUsersJob;
-use App\Jobs\SendCampaignCompletionEmailJob;
-use App\Services\MediaWatchService;
-use App\Services\NotificationService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -31,117 +25,53 @@ class ProcessRoundCompletionJob implements ShouldQueue
         private readonly Media $media
     ) {}
 
-    public function handle(
-        MediaWatchService $mediaWatchService,
-        NotificationService $notificationService
-    ): void {
-        DB::transaction(function () use ($mediaWatchService, $notificationService) {
-            $media = $this->media;
-            $watchCount = $media->getWatchCount();
+    public function handle(): void
+    {
+        DB::transaction(function () {
+            $media = Media::whereKey($this->media->id)->lockForUpdate()->first();
 
-            if (!$media->isRoundComplete($watchCount)) {
+            if ($media === null) {
                 return;
             }
 
-            if (!$media->isCampaignComplete()) {
-                $media->incrementRound();
-                $this->resetWatchesForRound($media);
-                $this->resetAssignmentsForRound($media);
+            if (! $media->isRoundComplete($media->getWatchCount()) || $media->campaign_completed) {
+                return;
             }
+
+            $media->incrementRound();
+            MediaUserWatched::where('media_id', $media->id)->delete();
+            UserAssignment::where('media_id', $media->id)->delete();
 
             if ($media->isCampaignComplete()) {
-                $wasAlreadyComplete = $media->campaign_completed;
-                
-                if (!$media->target_reached_at) {
+                if (! $media->target_reached_at) {
                     $media->update(['target_reached_at' => now()->utc()]);
-                    $this->notifyTargetReached($media);
+                    $this->notifyCreator($media, 'target_reached');
                 }
-                
-                $media->completeCampaign();
 
-                if (!$wasAlreadyComplete) {
-                    $this->notifyCampaignCompletion($media, 'completed');
-                }
+                $media->completeCampaign();
+                $this->notifyCreator($media, 'completed');
+
+                return;
             }
+
+            AssignMediaToUsersJob::dispatch($media->id)->afterCommit();
         });
     }
 
-    private function getWatchersForMedia(Media $media): Collection
+    private function notifyCreator(Media $media, string $reason): void
     {
-        $watcherIds = MediaUserWatched::where('media_id', $media->id)
-            ->pluck('user_id')
-            ->unique();
-
-        return User::whereIn('id', $watcherIds)->get();
-    }
-
-    private function resetWatchesForRound(Media $media): void
-    {
-        MediaUserWatched::where('media_id', $media->id)->delete();
-    }
-
-    private function resetAssignmentsForRound(Media $media): void
-    {
-        $deletedCount = UserAssignment::where('media_id', $media->id)->delete();
-
-        Log::info('Deleted assignments for new round', [
-            'media_id' => $media->id,
-            'deleted_count' => $deletedCount,
-        ]);
-
-        AssignMediaToUsersJob::dispatch($media->id)->afterCommit();
-
-        Log::info('Dispatched assignment job for new round', [
-            'media_id' => $media->id,
-        ]);
-    }
-
-    private function notifyTargetReached(Media $media): void
-    {
-        $creator = $media->creator;
-
-        if (!$creator) {
-            Log::warning('Creator not found for target reached notification', [
-                'media_id' => $media->id,
-            ]);
+        if (! $media->creator_id) {
             return;
         }
 
-        SendCampaignCompletionEmailJob::dispatch($creator->id, $media->id, 'target_reached')->afterCommit();
-
-        Log::info('Target reached notification sent', [
-            'media_id' => $media->id,
-            'creator_id' => $creator->id,
-        ]);
-    }
-
-    private function notifyCampaignCompletion(Media $media, string $reason): void
-    {
-        $creator = $media->creator;
-
-        if (!$creator) {
-            Log::warning('Creator not found for campaign completion notification', [
-                'media_id' => $media->id,
-            ]);
-            return;
-        }
-
-        SendCampaignCompletionEmailJob::dispatch($creator->id, $media->id, $reason)->afterCommit();
-
-        Log::info('Campaign completion notifications sent', [
-            'media_id' => $media->id,
-            'creator_id' => $creator->id,
-            'reason' => $reason,
-        ]);
+        SendCampaignCompletionEmailJob::dispatch($media->creator_id, $media->id, $reason)->afterCommit();
     }
 
     public function failed(Throwable $exception): void
     {
-        Log::error('ProcessRoundCompletionJob failed permanently', [
+        Log::error('ProcessRoundCompletionJob failed', [
             'media_id' => $this->media->id,
             'error' => $exception->getMessage(),
-            'trace' => $exception->getTraceAsString()
         ]);
     }
 }
-

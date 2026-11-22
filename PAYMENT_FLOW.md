@@ -132,12 +132,9 @@ ProcessMediaUploadJob updates Media record (path, disk, payment_status, active)
     ↓
 Media model's updated event fires
     ↓
-Dependent jobs dispatched independently:
-    - GenerateThumbnailJob (if video)
-    - ExpandLocationSelectionsJob (if locations exist)
-    - AssignMediaToUsersJob (after locations expanded, or directly if no locations)
-    - SendPushNotificationJob
-    - SendEmailNotificationJob
+If the media is paid and active: AssignMediaToUsersJob and SendEmailNotificationJob.
+GenerateCampaignCodesJob is queued from ProcessMediaUploadJob.
+If the start date is still in the future, MaintainCampaignsJob activates and assigns later.
     
 Note: File upload happens BEFORE payment, ensuring upload completes before payment is taken.
 If upload fails, payment intent is not created (transaction rollback).
@@ -273,12 +270,8 @@ ProcessMediaUploadJob updates Media record (path, disk, payment_status, active)
     ↓
 Media model's updated event fires
     ↓
-Dependent jobs dispatched independently:
-    - GenerateThumbnailJob (if video)
-    - ExpandLocationSelectionsJob (if locations exist)
-    - AssignMediaToUsersJob (after locations expanded)
-    - SendPushNotificationJob
-    - SendEmailNotificationJob
+If the media is paid and active: AssignMediaToUsersJob and SendEmailNotificationJob.
+GenerateCampaignCodesJob is queued from ProcessMediaUploadJob.
     ↓
 Returns success response
     ↓

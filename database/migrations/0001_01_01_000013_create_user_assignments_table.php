@@ -20,19 +20,17 @@ return new class extends Migration
                 $table->unique(['user_id', 'media_id']);
                 $table->index('user_id');
                 $table->index('media_id');
+                $table->index(['user_id', 'current']);
             });
 
-            DB::statement('CREATE INDEX user_assignments_user_id_current_idx ON user_assignments (user_id, current)');
-            DB::statement('CREATE INDEX user_assignments_user_id_idx ON user_assignments (user_id)');
-            DB::statement('CREATE UNIQUE INDEX user_assignments_one_current_per_user ON user_assignments (user_id) WHERE current = TRUE');
+            if (Schema::getConnection()->getDriverName() === 'pgsql') {
+                DB::statement('CREATE UNIQUE INDEX user_assignments_one_current_per_user ON user_assignments (user_id) WHERE current = TRUE');
+            }
         }
     }
 
     public function down(): void
     {
-        DB::statement('DROP INDEX IF EXISTS user_assignments_one_current_per_user');
-        DB::statement('DROP INDEX IF EXISTS user_assignments_user_id_idx');
-        DB::statement('DROP INDEX IF EXISTS user_assignments_user_id_current_idx');
         Schema::dropIfExists('user_assignments');
     }
 };

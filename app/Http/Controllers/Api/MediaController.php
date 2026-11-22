@@ -15,7 +15,6 @@ use App\Http\Resources\MediaResource;
 use App\Http\Resources\MediaListResource;
 use App\Http\Resources\MediaWithQuestionResource;
 use App\Jobs\AllocateReward;
-use App\Jobs\ProcessMediaUploadJob;
 use App\Jobs\UploadFileToS3Job;
 use App\Services\MediaWatchService;
 use Illuminate\Support\Collection;
@@ -28,6 +27,7 @@ use App\Models\Payment;
 use App\Services\MediaService;
 use App\Services\PaymentService;
 use App\Services\LocationService;
+use App\Support\UniqueConstraint;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -196,7 +196,7 @@ class MediaController extends Controller
                 try {
                     $media->locations()->attach($newLocationIds);
                 } catch (\Exception $e) {
-                    if (str_contains($e->getMessage(), 'duplicate key') || str_contains($e->getMessage(), 'Unique violation')) {
+                    if (UniqueConstraint::violated($e)) {
                         Log::warning('Some locations already exist, skipping duplicates', [
                             'media_id' => $media->id,
                             'attempted_location_ids' => $newLocationIds,

@@ -10,9 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use App\Models\MediaUserWatched;
 use App\Jobs\AssignMediaToUsersJob;
-use App\Jobs\GenerateThumbnailJob;
 use App\Jobs\SendEmailNotificationJob;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Cache;
 
@@ -169,39 +167,20 @@ class Media extends Model
         parent::boot();
 
         static::updated(function (Media $media) {
-            // Check if media transitioned from pending to processed state
-            $wasPending = $media->getOriginal('path') === 'pending' 
+            $wasPending = $media->getOriginal('path') === 'pending'
                 && $media->getOriginal('disk') === 'pending';
-            
-            $isProcessed = $media->path !== 'pending' 
+
+            $isLive = $media->path !== 'pending'
                 && $media->disk !== 'pending'
                 && $media->payment_status === 'paid'
                 && $media->active === true;
 
-            // Only dispatch jobs when transitioning from pending to processed
-            if ($wasPending && $isProcessed) {
-                // Generate thumbnail for video media
-//                if ($media->mime_type && str_starts_with($media->mime_type, 'video/')) {
-//                    GenerateThumbnailJob::dispatch($media->id)->afterCommit();
-//                }
-
-                // Assign media to users (AssignMediaToUsersJob filters by location when media has locations)
+            if ($wasPending && $isLive) {
                 AssignMediaToUsersJob::dispatch($media->id)->afterCommit();
 
-                // Send notifications if creator exists
                 if ($media->creator_id) {
-                    // Send email notification (push notifications removed for creators - web only)
                     SendEmailNotificationJob::dispatch($media->creator_id, $media->id)->afterCommit();
                 }
-
-                $hasLocationIds = $media->locations()->exists();
-                Log::info('Dependent jobs dispatched after media processing', [
-                    'media_id' => $media->id,
-                    'path' => $media->path,
-                    'disk' => $media->disk,
-                    'payment_status' => $media->payment_status,
-                    'has_location_ids' => $hasLocationIds,
-                ]);
             }
         });
     }

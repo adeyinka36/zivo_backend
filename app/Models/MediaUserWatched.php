@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Jobs\ProcessRoundCompletionJob;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -28,6 +29,11 @@ class MediaUserWatched extends Model
 
         static::created(function ($model) {
             Media::where('id', $model->media_id)->increment('view_count');
+
+            $media = Media::find($model->media_id);
+            if ($media && ! $media->campaign_completed && $media->isRoundComplete($media->getWatchCount())) {
+                ProcessRoundCompletionJob::dispatch($media);
+            }
         });
     }
 

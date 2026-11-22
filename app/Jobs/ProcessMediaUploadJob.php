@@ -2,12 +2,11 @@
 
 namespace App\Jobs;
 
-use App\Jobs\AssignMediaToUsersJob;
 use App\Jobs\GenerateCampaignCodesJob;
 use App\Models\Campaign;
 use App\Models\Media;
-use App\Models\Location;
 use App\Services\MediaService;
+use App\Support\UniqueConstraint;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -17,20 +16,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
-/**
- * Job to process media upload after file has been uploaded to storage.
- * 
- * This job updates the media record with file information, creates questions,
- * and attaches location IDs directly to the media.
- * 
- * Flow:
- * 1. Verifies file exists in storage
- * 2. Updates media record with file metadata and sets payment_status to 'paid'
- * 3. Creates quiz questions for the media
- * 4. Attaches location IDs directly if provided
- * 5. Dispatches AssignMediaToUsersJob
- * 6. Media model's updated event dispatches other dependent jobs (notifications, etc.)
- */
 class ProcessMediaUploadJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -124,7 +109,7 @@ class ProcessMediaUploadJob implements ShouldQueue
                     try {
                         $media->locations()->attach($this->metadata['location_id']);
                     } catch (\Exception $e) {
-                        if (str_contains($e->getMessage(), 'duplicate key') || str_contains($e->getMessage(), 'Unique violation')) {
+                        if (UniqueConstraint::violated($e)) {
                             Log::warning('Location already exists, skipping duplicate', [
                                 'media_id' => $media->id,
                                 'location_id' => $this->metadata['location_id'],
@@ -157,19 +142,11 @@ class ProcessMediaUploadJob implements ShouldQueue
             // Generate reward codes for this campaign (one per target view)
             GenerateCampaignCodesJob::dispatch($media->id);
 
-            if ($isWithinDateRange) {
-                Log::info('Media is within date range, will be assigned by scheduled job', [
+            if (! $isWithinDateRange) {
+                Log::info('Media is outside date range, waiting for window to open', [
                     'media_id' => $media->id,
                     'from_date' => $fromDate?->toIso8601String(),
                     'to_date' => $toDate?->toIso8601String(),
-                    'has_location_id' => !empty($this->metadata['location_id']),
-                ]);
-            } else {
-                Log::info('Media is outside date range, will be activated by scheduled job', [
-                    'media_id' => $media->id,
-                    'from_date' => $fromDate?->toIso8601String(),
-                    'to_date' => $toDate?->toIso8601String(),
-                    'current_time' => $now->toIso8601String(),
                 ]);
             }
 

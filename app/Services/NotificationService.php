@@ -148,7 +148,7 @@ class NotificationService
             return false;
         }
 
-        $assignmentWindowHours = \App\Jobs\CleanupAndReassignMediaJob::ASSIGNMENT_WINDOW_HOURS;
+        $assignmentWindowHours = \App\Jobs\MaintainCampaignsJob::ASSIGNMENT_WINDOW_HOURS;
         $expirationTime = null;
         $expirationText = '';
 
