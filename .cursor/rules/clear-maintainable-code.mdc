@@ -1,0 +1,11 @@
+---
+description: Clear, typed, SOLID code with no extra verbosity
+alwaysApply: true
+---
+
+# Clear maintainable code
+
+- Implement cleanly and clearly. Follow SOLID.
+- Keep code human-readable. No unnecessary verbosity.
+- Use types. Prefer explicit over implicit.
+- Small single-purpose units over clever or oversized ones.

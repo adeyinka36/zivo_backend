@@ -31,6 +31,7 @@ class MediaListResource extends JsonResource
 
         $hasWatched = $user && in_array($this->id, self::$watchedMediaIds);
         $hasReward = $user && in_array($this->id, self::$rewardMediaIds);
+        $question = $this->questionForUnwatchedViewer($hasWatched);
 
         return [
             'id' => $this->id,
@@ -42,8 +43,10 @@ class MediaListResource extends JsonResource
             'has_watched' => $hasWatched,
             'has_reward' => $hasReward,
             'thumbnail' => $this->getThumbnailUrl(),
+            'uploader_id' => $this->creator_id,
             'uploader_username' => $this->whenLoaded('creator', fn() => $this->creator->business_name),
             'view_count' => $this->view_count,
+            'question' => $question ? new QuestionResource($question) : null,
         ];
     }
 

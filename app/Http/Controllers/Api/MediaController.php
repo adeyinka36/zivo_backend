@@ -53,7 +53,7 @@ class MediaController extends Controller
 
         $currentAssignment = \App\Models\UserAssignment::where('user_id', $user->id)
             ->where('current', true)
-            ->with(['media.creator'])
+            ->with(['media.creator', 'media.questions'])
             ->first();
 
         if (!$currentAssignment || !$currentAssignment->media) {

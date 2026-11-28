@@ -121,6 +121,19 @@ class Media extends Model
         return $this->questions()->exists();
     }
 
+    public function questionForUnwatchedViewer(bool $hasWatched): ?Question
+    {
+        if ($hasWatched) {
+            return null;
+        }
+
+        if ($this->relationLoaded('questions')) {
+            return $this->questions->first();
+        }
+
+        return $this->questions()->first();
+    }
+
     public function shouldTriggerQuiz(int $watchCount): bool
     {
         // With the new model, every valid first-time watch of a media
