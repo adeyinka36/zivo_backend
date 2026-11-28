@@ -10,17 +10,13 @@ use App\Http\Requests\Media\ShowMediaRequest;
 use App\Http\Requests\Media\DeleteMediaRequest;
 use App\Http\Requests\Media\MarkAsWatchedRequest;
 use App\Http\Requests\QuizResultRequest;
-use App\Http\Resources\MarkAsWatchedResponse;
 use App\Http\Resources\MediaResource;
 use App\Http\Resources\MediaListResource;
-use App\Http\Resources\MediaWithQuestionResource;
 use App\Jobs\AllocateReward;
+use App\Jobs\MarkMediaWatchedJob;
 use App\Jobs\UploadFileToS3Job;
-use App\Services\MediaWatchService;
 use Illuminate\Support\Collection;
 use App\Models\Media;
-use App\Models\MediaUserWatched;
-use App\Models\Question;
 use App\Models\User;
 use App\Models\Creator;
 use App\Models\Payment;
@@ -243,54 +239,23 @@ class MediaController extends Controller
         return response()->json(['message' => 'Media deleted successfully']);
     }
 
-    /**
-     * Mark media as watched for the authenticated user.
-     *
-     * @param MarkAsWatchedRequest $request
-     * @param Media $media
-     * @param MediaWatchService $watchService
-     * @return JsonResponse
-     */
-    public function markAsWatched(
-        MarkAsWatchedRequest $request,
-        Media $media,
-        MediaWatchService $watchService
-    ): JsonResponse {
+    public function markAsWatched(MarkAsWatchedRequest $request, Media $media): JsonResponse
+    {
         $user = $request->user();
 
-        if (!$user instanceof User) {
+        if (! $user instanceof User) {
             return response()->json([
                 'message' => 'Unauthorized. User authentication required.',
                 'success' => false,
             ], 401);
         }
 
-        try {
-            $result = $watchService->markAsWatched($media, $user);
+        MarkMediaWatchedJob::dispatch($media->id, $user->id);
 
-            $responseData = [
-                'media' => $media,
-                'trigger_quiz' => $result['trigger_quiz'],
-                'email_verified' => $result['email_verified'],
-                'watch_recorded' => $result['watch_recorded'],
-                'quiz_data' => $result['quiz_data'],
-            ];
-
-            return response()->json(new MarkAsWatchedResponse($responseData), 200);
-        } catch (\Exception $e) {
-            Log::error('Error marking media as watched', [
-                'media_id' => $media->id,
-                'user_id' => $user->id,
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-
-            return response()->json([
-                'message' => 'Failed to mark media as watched',
-                'success' => false,
-                'error' => 'Database error occurred',
-            ], 500);
-        }
+        return response()->json([
+            'success' => true,
+            'message' => 'Watch queued',
+        ]);
     }
 
     /**
