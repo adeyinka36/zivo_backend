@@ -1,41 +1,96 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    private const INDEX_NAME = 'user_assignments_one_current_per_user';
+
     public function up(): void
     {
-        $driver = Schema::getConnection()->getDriverName();
-
-        if (! in_array($driver, ['mysql', 'mariadb'], true) || ! Schema::hasTable('user_assignments')) {
+        if (! $this->isMysqlFamily() || ! Schema::hasTable('user_assignments')) {
             return;
         }
 
-        if (Schema::hasColumn('user_assignments', 'current_owner')) {
-            return;
-        }
-
-        DB::statement("ALTER TABLE user_assignments ADD COLUMN current_owner CHAR(36) GENERATED ALWAYS AS (IF(`current` = 1, `user_id`, NULL)) STORED");
-        DB::statement('CREATE UNIQUE INDEX user_assignments_one_current_per_user ON user_assignments (current_owner)');
+        $this->dropGeneratedCurrentOwnerColumn();
+        $this->keepOneCurrentAssignmentPerUser();
+        $this->addFunctionalUniqueIndex();
     }
 
     public function down(): void
     {
-        $driver = Schema::getConnection()->getDriverName();
-
-        if (! in_array($driver, ['mysql', 'mariadb'], true) || ! Schema::hasTable('user_assignments')) {
+        if (! $this->isMysqlFamily() || ! Schema::hasTable('user_assignments')) {
             return;
         }
 
-        DB::statement('DROP INDEX user_assignments_one_current_per_user ON user_assignments');
-
-        if (Schema::hasColumn('user_assignments', 'current_owner')) {
-            Schema::table('user_assignments', function ($table) {
-                $table->dropColumn('current_owner');
-            });
+        if (Schema::hasIndex('user_assignments', self::INDEX_NAME)) {
+            DB::statement('DROP INDEX '.self::INDEX_NAME.' ON user_assignments');
         }
+    }
+
+    private function isMysqlFamily(): bool
+    {
+        return in_array(Schema::getConnection()->getDriverName(), ['mysql', 'mariadb'], true);
+    }
+
+    private function dropGeneratedCurrentOwnerColumn(): void
+    {
+        if (! Schema::hasColumn('user_assignments', 'current_owner')) {
+            return;
+        }
+
+        if (Schema::hasIndex('user_assignments', self::INDEX_NAME)) {
+            DB::statement('DROP INDEX '.self::INDEX_NAME.' ON user_assignments');
+        }
+
+        Schema::table('user_assignments', function ($table) {
+            $table->dropColumn('current_owner');
+        });
+    }
+
+    private function keepOneCurrentAssignmentPerUser(): void
+    {
+        $duplicateUserIds = DB::table('user_assignments')
+            ->select('user_id')
+            ->where('current', true)
+            ->groupBy('user_id')
+            ->havingRaw('COUNT(*) > 1')
+            ->pluck('user_id');
+
+        foreach ($duplicateUserIds as $userId) {
+            $keepId = DB::table('user_assignments')
+                ->where('user_id', $userId)
+                ->where('current', true)
+                ->orderByDesc('updated_at')
+                ->orderByDesc('id')
+                ->value('id');
+
+            if (! is_string($keepId) || $keepId === '') {
+                continue;
+            }
+
+            DB::table('user_assignments')
+                ->where('user_id', $userId)
+                ->where('current', true)
+                ->where('id', '!=', $keepId)
+                ->update([
+                    'current' => false,
+                    'updated_at' => Carbon::now(),
+                ]);
+        }
+    }
+
+    private function addFunctionalUniqueIndex(): void
+    {
+        if (Schema::hasIndex('user_assignments', self::INDEX_NAME)) {
+            return;
+        }
+
+        DB::statement(
+            'CREATE UNIQUE INDEX '.self::INDEX_NAME.' ON user_assignments ((IF(`current` = 1, `user_id`, NULL)))'
+        );
     }
 };
