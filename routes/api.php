@@ -74,6 +74,7 @@ Route::prefix('v1')->group(function () {
         Route::put('/users/push-token', [ProfileController::class, 'updatePushToken'])->middleware('ensure.user');
         Route::get('/user/media', [ProfileController::class, 'getUserMedia'])->middleware('ensure.user');
         Route::get('/user/rewards', [RewardController::class, 'index'])->middleware('ensure.user');
+        Route::delete('/user/rewards/{campaignCode}', [RewardController::class, 'destroy'])->middleware('ensure.user');
         Route::get('/discover/campaigns', [DiscoverCampaignController::class, 'index'])->middleware('ensure.user');
         Route::put('/users/location', [UserLocationController::class, 'update'])->middleware('ensure.user');
 
