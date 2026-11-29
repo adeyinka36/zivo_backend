@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\CampaignCode;
 use App\Models\Media;
 use App\Models\User;
 use App\Models\UserAssignment;
@@ -108,9 +109,10 @@ class AssignMediaToUsersJob implements ShouldQueue
                 return;
             }
 
-            $assignedUserIds = $media->assignments()->pluck('user_id')->toArray();
-            // Creators are separate from users, so no need to exclude creator_id
-            $excludeUserIds = $assignedUserIds;
+            $excludeUserIds = array_values(array_unique(array_merge(
+                $media->assignments()->pluck('user_id')->all(),
+                CampaignCode::userIdsWithValidClaim($media->id)
+            )));
 
             $selectedUsers = $this->selectUsers($media, $neededCount, $excludeUserIds);
 

@@ -16,6 +16,7 @@ use App\Jobs\AllocateReward;
 use App\Jobs\MarkMediaWatchedJob;
 use App\Jobs\UploadFileToS3Job;
 use Illuminate\Support\Collection;
+use App\Models\CampaignCode;
 use App\Models\Media;
 use App\Models\User;
 use App\Models\Creator;
@@ -400,8 +401,20 @@ class MediaController extends Controller
             ]);
 
             if ($user instanceof User) {
-                \Illuminate\Support\Facades\DB::transaction(function () use ($media, $user) {
-                    $code = \App\Models\CampaignCode::where('media_id', $media->id)
+                DB::transaction(function () use ($media, $user) {
+                    $alreadyHasValidClaim = CampaignCode::query()
+                        ->currentlyValid()
+                        ->where('media_id', $media->id)
+                        ->where('user_id', $user->id)
+                        ->lockForUpdate()
+                        ->exists();
+
+                    if ($alreadyHasValidClaim) {
+                        return;
+                    }
+
+                    $code = CampaignCode::query()
+                        ->where('media_id', $media->id)
                         ->whereNull('user_id')
                         ->orderBy('created_at')
                         ->lockForUpdate()
@@ -413,7 +426,7 @@ class MediaController extends Controller
                             'assigned_at' => now(),
                         ]);
                     } else {
-                        \Illuminate\Support\Facades\Log::warning('No available campaign codes when awarding reward', [
+                        Log::warning('No available campaign codes when awarding reward', [
                             'media_id' => $media->id,
                             'user_id' => $user->id,
                         ]);
