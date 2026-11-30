@@ -2,51 +2,62 @@
 
 namespace Database\Seeders;
 
-use App\Data\CountryCodes;
 use App\Data\PredefinedLocations;
 use App\Models\Location;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Cache;
 
 class LocationSeeder extends Seeder
 {
-    /**
-     * Seed the locations table with predefined cities.
-     * Uses firstOrCreate for idempotency - safe to run multiple times.
-     */
     public function run(): void
     {
-        $allLocations = PredefinedLocations::getAll();
         $created = 0;
+        $updated = 0;
         $skipped = 0;
 
-        foreach ($allLocations as $continent => $countries) {
-            foreach ($countries as $country => $cities) {
-                $countryCode = CountryCodes::getCountryCode($country);
+        foreach (PredefinedLocations::records() as $row) {
+            $location = Location::firstOrCreate(
+                [
+                    'region_name' => $row['city'],
+                    'country' => $row['country'],
+                ],
+                [
+                    'continent' => $row['continent'],
+                    'country_code' => $row['country_code'] !== '' ? $row['country_code'] : null,
+                    'latitude' => $row['latitude'],
+                    'longitude' => $row['longitude'],
+                    'timezone' => 'UTC',
+                ]
+            );
 
-                foreach ($cities as $city) {
-                    $location = Location::firstOrCreate(
-                        [
-                            'region_name' => $city,
-                            'country' => $country,
-                        ],
-                        [
-                            'continent' => $continent,
-                            'country_code' => $countryCode,
-                            'latitude' => 0,
-                            'longitude' => 0,
-                            'timezone' => 'UTC',
-                        ]
-                    );
-
-                    if ($location->wasRecentlyCreated) {
-                        $created++;
-                    } else {
-                        $skipped++;
-                    }
-                }
+            if ($location->wasRecentlyCreated) {
+                $created++;
+                continue;
             }
+
+            $updates = [];
+            if ($location->continent !== $row['continent']) {
+                $updates['continent'] = $row['continent'];
+            }
+            if (! $location->country_code && $row['country_code'] !== '') {
+                $updates['country_code'] = $row['country_code'];
+            }
+            if ((float) $location->latitude == 0.0 && $row['latitude'] != 0.0) {
+                $updates['latitude'] = $row['latitude'];
+                $updates['longitude'] = $row['longitude'];
+            }
+
+            if ($updates === []) {
+                $skipped++;
+                continue;
+            }
+
+            $location->update($updates);
+            $updated++;
         }
 
-        $this->command?->info("Locations: {$created} created, {$skipped} already existed.");
+        Cache::forget('locations_hierarchical');
+
+        $this->command?->info("Locations: {$created} created, {$updated} updated, {$skipped} unchanged.");
     }
 }

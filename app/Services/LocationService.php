@@ -59,6 +59,10 @@ class LocationService
             if ($location->continent !== $continent) {
                 $updates['continent'] = $continent;
             }
+            if ((float) $location->latitude == 0.0 && $latitude != 0.0) {
+                $updates['latitude'] = $latitude;
+                $updates['longitude'] = $longitude;
+            }
             if (!empty($updates)) {
                 $location->update($updates);
             }
