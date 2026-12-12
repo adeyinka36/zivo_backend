@@ -30,7 +30,8 @@ class Media extends Model
         'disk',
         'description',
         'location_selections',
-        'rounds',
+        'audience_size',
+        'audience_assigned_at',
         'offer',
         'from_date',
         'to_date',
@@ -41,14 +42,14 @@ class Media extends Model
         'thumbnail',
         'view_count',
         'active',
-        'rounds_completed',
         'campaign_completed',
         'target_reached_at',
     ];
 
     protected $casts = [
         'size' => 'integer',
-        'rounds' => 'integer',
+        'audience_size' => 'integer',
+        'audience_assigned_at' => 'datetime',
         'amount_paid' => 'decimal:2',
         'paid_at' => 'datetime',
         'from_date' => 'datetime',
@@ -141,25 +142,9 @@ class Media extends Model
         return $this->hasQuestion();
     }
 
-    public function getWatchesPerRound(): int
+    public function audienceTarget(): int
     {
-        return config('services.media.target_views');
-    }
-
-    public function isRoundComplete(int $watchCount): bool
-    {
-        return $watchCount == $this->getWatchesPerRound();
-    }
-
-    public function incrementRound(): void
-    {
-        $this->increment('rounds_completed');
-        $this->refresh();
-    }
-
-    public function isCampaignComplete(): bool
-    {
-        return $this->rounds_completed >= $this->rounds;
+        return max(0, (int) $this->audience_size);
     }
 
     public function completeCampaign(): void

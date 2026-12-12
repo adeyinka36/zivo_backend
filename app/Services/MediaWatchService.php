@@ -13,7 +13,6 @@ class MediaWatchService
         $hasAssignment = UserAssignment::query()
             ->where('user_id', $userId)
             ->where('media_id', $mediaId)
-            ->where('current', true)
             ->exists();
 
         if (! $hasAssignment) {

@@ -35,8 +35,8 @@ class CampaignCompletionNotification extends Notification
      */
     public function toMail($notifiable): MailMessage
     {
-        $targetViews = (int) config('services.media.target_views', 25);
-        $totalViews = $this->media->rounds * $targetViews;
+        $audience = $this->media->audienceTarget();
+        $views = number_format((int) $this->media->view_count);
         $mediaName = $this->media->name ?: 'Your media';
         $mediaDescription = $this->media->offer ?: 'No description provided';
 
@@ -49,9 +49,9 @@ class CampaignCompletionNotification extends Notification
                 ->line('**Campaign Summary:**')
                 ->line('• **Media Name:** ' . $mediaName)
                 ->line('• **Offer:** ' . $mediaDescription)
-                ->line('• **Total Rounds:** ' . $this->media->rounds)
-                ->line('• **Total Views:** ' . number_format($totalViews))
-                ->line('Your campaign has successfully reached its target! The campaign will continue running until all rounds are completed or the campaign period ends.')
+                ->line('• **People:** ' . number_format($audience))
+                ->line('• **Views:** ' . $views)
+                ->line('Your campaign has reached its target.')
                 ->line('You can view your campaign progress in your dashboard.');
         } elseif ($this->reason === 'expired') {
             $mailMessage->subject('⏰ Campaign Period Ended')
@@ -59,8 +59,8 @@ class CampaignCompletionNotification extends Notification
                 ->line('**Campaign Summary:**')
                 ->line('• **Media Name:** ' . $mediaName)
                 ->line('• **Offer:** ' . $mediaDescription)
-                ->line('• **Total Rounds:** ' . $this->media->rounds)
-                ->line('• **Total Views:** ' . number_format($totalViews))
+                ->line('• **People:** ' . number_format($audience))
+                ->line('• **Views:** ' . $views)
                 ->line('Your campaign has reached the end of its validity period. The campaign will be removed from the system after 24 hours.')
                 ->line('Thank you for using ZI-VO!');
         } else {
@@ -69,9 +69,9 @@ class CampaignCompletionNotification extends Notification
                 ->line('**Campaign Summary:**')
                 ->line('• **Media Name:** ' . $mediaName)
                 ->line('• **Offer:** ' . $mediaDescription)
-                ->line('• **Total Rounds:** ' . $this->media->rounds)
-                ->line('• **Total Views:** ' . number_format($totalViews))
-                ->line('Your campaign has reached its target and all rounds have been completed. Thank you for sharing your content with the ZI-VO community!')
+                ->line('• **People:** ' . number_format($audience))
+                ->line('• **Views:** ' . $views)
+                ->line('Your campaign is complete. Thank you for sharing your content with the ZI-VO community!')
                 ->line('You can view your completed campaigns in your dashboard.');
         }
 

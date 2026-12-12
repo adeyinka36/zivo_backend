@@ -36,9 +36,9 @@ class MediaListResource extends JsonResource
         return [
             'id' => $this->id,
             'media_type' => $this->media_type,
-            'rounds' => $this->rounds,
             'url' => $this->getFileUrl(),
             'offer' => $this->offer,
+            'description' => $this->description,
             'created_at' => $this->created_at,
             'has_watched' => $hasWatched,
             'has_reward' => $hasReward,

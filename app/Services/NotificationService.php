@@ -229,15 +229,15 @@ class NotificationService
             return false;
         }
 
-        $targetViews = (int) config('services.media.target_views', 25);
-        $totalViews = $media->rounds * $targetViews;
+        $audience = $media->audienceTarget();
         $mediaName = $media->name ?: 'Your media';
         $mediaDescription = $media->offer ?: $media->name ?: 'Media';
 
         $body = sprintf(
-            'Your campaign "%s" completed successfully! Total views: %s',
+            'Your campaign "%s" completed. Views: %s of %s people.',
             Str::limit($mediaName, 20, '...'),
-            number_format($totalViews)
+            number_format((int) $media->view_count),
+            number_format($audience)
         );
 
         $payload = [
@@ -249,8 +249,8 @@ class NotificationService
                 'mediaId' => $media->id,
                 'mediaName' => Str::limit($mediaName, 15, '...'),
                 'mediaDescription' => Str::limit($mediaDescription, 30, '...'),
-                'rounds' => $media->rounds,
-                'totalViews' => $totalViews,
+                'audienceSize' => $audience,
+                'totalViews' => (int) $media->view_count,
                 'screen' => 'profile'
             ],
             'sound' => 'default',

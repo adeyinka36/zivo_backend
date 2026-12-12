@@ -2,7 +2,6 @@
 
 namespace App\Jobs;
 
-use App\Jobs\GenerateCampaignCodesJob;
 use App\Models\Campaign;
 use App\Models\Media;
 use App\Services\MediaService;
@@ -74,8 +73,6 @@ class ProcessMediaUploadJob implements ShouldQueue
                 throw new \Exception("File not found in storage: {$this->filePath} on disk {$this->disk}");
             }
             
-            $targetViews = (int) config('services.media.target_views', 10);
-            
             $now = now()->utc();
             $fromDate = $this->metadata['from_date'] ? \Carbon\Carbon::parse($this->metadata['from_date'])->utc() : null;
             $toDate = $this->metadata['to_date'] ? \Carbon\Carbon::parse($this->metadata['to_date'])->utc() : null;
@@ -90,7 +87,7 @@ class ProcessMediaUploadJob implements ShouldQueue
                 'path' => $this->filePath,
                 'disk' => $this->disk,
                 'description' => $this->metadata['description'] ?? null,
-                'rounds' => $this->metadata['rounds'],
+                'audience_size' => (int) ($this->metadata['audience_size'] ?? $media->audience_size),
                 'from_date' => $fromDate,
                 'to_date' => $toDate,
                 'payment_status' => 'paid',
@@ -138,9 +135,6 @@ class ProcessMediaUploadJob implements ShouldQueue
                     'active' => $isWithinDateRange,
                 ]
             );
-
-            // Generate reward codes for this campaign (one per target view)
-            GenerateCampaignCodesJob::dispatch($media->id);
 
             if (! $isWithinDateRange) {
                 Log::info('Media is outside date range, waiting for window to open', [

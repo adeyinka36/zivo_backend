@@ -5,10 +5,8 @@ namespace App\Jobs;
 use App\Models\Campaign;
 use App\Models\Media;
 use App\Models\UserAssignment;
-use App\Support\UniqueConstraint;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
@@ -27,10 +25,8 @@ class MaintainCampaignsJob implements ShouldQueue
     public function handle(): void
     {
         $this->activateOpenedWindows();
-        $this->releaseStaleCurrentAssignments();
+        $this->releaseUnwatchedAssignments();
         $this->fillLiveCampaigns();
-        $this->giveCurrentAssignmentToWaitingUsers();
-        $this->processFullRounds();
     }
 
     private function activateOpenedWindows(): void
@@ -55,12 +51,11 @@ class MaintainCampaignsJob implements ShouldQueue
         }
     }
 
-    private function releaseStaleCurrentAssignments(): void
+    private function releaseUnwatchedAssignments(): void
     {
         $cutoff = now()->subHours(self::ASSIGNMENT_WINDOW_HOURS);
 
         $stale = UserAssignment::query()
-            ->where('current', true)
             ->where('created_at', '<', $cutoff)
             ->whereNotExists(function ($query) {
                 $query->select(DB::raw(1))
@@ -90,56 +85,8 @@ class MaintainCampaignsJob implements ShouldQueue
             ->whereNotNull('to_date')
             ->where('from_date', '<=', $now)
             ->where('to_date', '>=', $now)
-            ->whereColumn('rounds_completed', '<', 'rounds')
+            ->whereNull('audience_assigned_at')
             ->each(fn (Media $media) => AssignMediaToUsersJob::dispatch($media->id));
-    }
-
-    private function giveCurrentAssignmentToWaitingUsers(): void
-    {
-        $waitingUserIds = UserAssignment::query()
-            ->select('user_id')
-            ->distinct()
-            ->whereNotIn('user_id', UserAssignment::query()->select('user_id')->where('current', true))
-            ->pluck('user_id');
-
-        foreach ($waitingUserIds as $userId) {
-            $assignment = UserAssignment::query()
-                ->where('user_id', $userId)
-                ->inRandomOrder()
-                ->first();
-
-            if ($assignment === null) {
-                continue;
-            }
-
-            try {
-                $assignment->update(['current' => true]);
-            } catch (QueryException $exception) {
-                if (! UniqueConstraint::violated($exception)) {
-                    throw $exception;
-                }
-            }
-        }
-    }
-
-    private function processFullRounds(): void
-    {
-        $targetViews = (int) config('services.media.target_views', 10);
-
-        Media::query()
-            ->where('campaign_completed', false)
-            ->whereColumn('rounds_completed', '<', 'rounds')
-            ->whereRaw('(
-                SELECT COUNT(*)
-                FROM media_users_watched
-                WHERE media_users_watched.media_id = media.id
-            ) = ?', [$targetViews])
-            ->get()
-            ->each(function (Media $media) {
-                if ($media->isRoundComplete($media->getWatchCount())) {
-                    ProcessRoundCompletionJob::dispatch($media);
-                }
-            });
     }
 
     public function failed(Throwable $exception): void

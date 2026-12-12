@@ -47,22 +47,16 @@ class MediaController extends Controller
             return MediaListResource::collection(collect([]));
         }
 
-        $currentAssignment = \App\Models\UserAssignment::where('user_id', $user->id)
-            ->where('current', true)
-            ->with(['media.creator', 'media.questions'])
-            ->first();
+        $media = Media::query()
+            ->whereHas('assignments', fn ($query) => $query->where('user_id', $user->id))
+            ->where('size', '>', 0)
+            ->where('campaign_completed', false)
+            ->where('mime_type', '!=', 'pending')
+            ->with(['creator', 'questions'])
+            ->latest()
+            ->paginate(20);
 
-        if (!$currentAssignment || !$currentAssignment->media) {
-            return MediaListResource::collection(collect([]));
-        }
-
-        $media = $currentAssignment->media;
-
-        if ($media->size <= 0 || $media->campaign_completed || $media->mime_type === 'pending') {
-            return MediaListResource::collection(collect([]));
-        }
-
-        return MediaListResource::collection(collect([$media]));
+        return MediaListResource::collection($media);
     }
 
     /**
@@ -87,8 +81,6 @@ class MediaController extends Controller
             $tempFilePath = null;
 
             if ($file) {
-                $targetViews = (int) config('services.media.target_views', 10);
-                
                 $tempFileName = uniqid() . '_' . $file->hashName();
                 $tempFilePath = 'temp_uploads/' . $tempFileName;
                 
@@ -145,18 +137,16 @@ class MediaController extends Controller
             return response()->json(['error' => 'Media not found'], 404);
         }
 
-        $frontendRounds = (int) $request->input('rounds');
-        
-        if ($frontendRounds !== (int) $media->rounds) {
-            Log::warning('Frontend rounds mismatch Media record during upload', [
+        $requestedAudience = (int) $request->input('audience_size');
+
+        if ($requestedAudience !== (int) $media->audience_size) {
+            Log::warning('Audience size does not match the paid campaign', [
                 'payment_id' => $payment->id,
                 'media_id' => $media->id,
-                'frontend_rounds' => $frontendRounds,
-                'media_rounds' => $media->rounds,
+                'requested_audience' => $requestedAudience,
+                'audience_size' => $media->audience_size,
             ]);
         }
-
-        $targetViews = (int) config('services.media.target_views', 10);
 
         $fileInfo = $this->resolveFilePath($media, $request->file('file'));
         if (!$fileInfo['success']) {
@@ -204,7 +194,7 @@ class MediaController extends Controller
             }
         }
 
-        $metadata = $this->prepareUploadMetadata($media, $request, $targetViews);
+        $metadata = $this->prepareUploadMetadata($media, $request);
 
         UploadFileToS3Job::dispatch(
             $media->id,
@@ -305,10 +295,9 @@ class MediaController extends Controller
      * 
      * @param Media $media
      * @param UploadAfterPaymentRequest $request
-     * @param int $targetViews
      * @return array
      */
-    private function prepareUploadMetadata(Media $media, UploadAfterPaymentRequest $request, int $targetViews): array
+    private function prepareUploadMetadata(Media $media, UploadAfterPaymentRequest $request): array
     {
         $hasTempFile = $media->temp_file_path && Storage::disk('local')->exists($media->temp_file_path);
         $uploadedFile = $request->file('file');
@@ -320,7 +309,7 @@ class MediaController extends Controller
                 'mime_type' => $media->mime_type,
                 'size' => $media->size,
                 'offer' => $request->input('offer') ?? $media->offer,
-                'rounds' => (int) $media->rounds,
+                'audience_size' => (int) $media->audience_size,
                 'from_date' => $request->input('from_date') ?? $media->from_date,
                 'to_date' => $request->input('to_date') ?? $media->to_date,
             ];
@@ -332,7 +321,7 @@ class MediaController extends Controller
             'mime_type' => $uploadedFile->getMimeType(),
             'size' => $uploadedFile->getSize(),
             'offer' => $request->input('offer') ?? $media->offer,
-            'rounds' => (int) $media->rounds,
+            'audience_size' => (int) $media->audience_size,
             'from_date' => $request->input('from_date') ?? $media->from_date,
             'to_date' => $request->input('to_date') ?? $media->to_date,
         ];

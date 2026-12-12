@@ -52,15 +52,10 @@ return [
     ],
 
     'media' => [
-        // How many views are required to complete a single round.
         'target_views' => (int) env('MEDIA_TARGET_VIEWS', 10),
-
-        // Monetary cost per round in your main currency (e.g. USD). Set to 0 to disable charging.
         'cost_per_round' => (float) env('MEDIA_COST_PER_ROUND', 0.25),
-
-        // Minimum and maximum rounds allowed when creators configure a campaign.
-        'min_rounds' => (int) env('MEDIA_MIN_ROUNDS', 1),
-        'max_rounds' => (int) env('MEDIA_MAX_ROUNDS', 1000000),
+        'min_audience' => (int) env('MEDIA_MIN_AUDIENCE', env('MEDIA_MIN_ROUNDS', 1)),
+        'max_audience' => (int) env('MEDIA_MAX_AUDIENCE', env('MEDIA_MAX_ROUNDS', 1000000)),
 
         // Minimum and maximum number of days a campaign can run.
         'min_campaign_days' => (int) env('MEDIA_MIN_CAMPAIGN_DAYS', 1),

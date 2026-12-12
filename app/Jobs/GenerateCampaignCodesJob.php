@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\CampaignCode;
 use App\Models\Media;
+use App\Models\UserAssignment;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -33,14 +34,11 @@ class GenerateCampaignCodesJob implements ShouldQueue
             return;
         }
 
-        $targetViewsPerRound = (int) config('services.media.target_views', 10);
-        $totalCodes = (int) $media->rounds * $targetViewsPerRound;
+        $totalCodes = UserAssignment::query()->where('media_id', $media->id)->count();
 
         if ($totalCodes <= 0) {
             Log::info('GenerateCampaignCodesJob: No codes required for media', [
                 'media_id' => $media->id,
-                'rounds' => $media->rounds,
-                'target_views_per_round' => $targetViewsPerRound,
             ]);
             return;
         }

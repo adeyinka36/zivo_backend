@@ -35,12 +35,9 @@ This design ensures:
 ### Payment Calculation
 
 The total payment amount is calculated on the backend from the Media record:
-- **Cost per round** is configurable via `MEDIA_COST_PER_ROUND` (in major currency units, e.g. dollars). The backend may use a fixed cents-per-round value (e.g. 500 cents = $5 per round) until config is wired.
-- **Total Amount** = (cost per round in cents) × `rounds`
+- **Price per person** is `MEDIA_COST_PER_ROUND / MEDIA_TARGET_VIEWS`.
+- **Total Amount** = that price times `min(audience_size, active users)`, in cents. A positive total below Stripe's minimum is raised to that minimum. A configured cost of 0 stays free.
 - **Platform Fee** = 0 (no separate platform fee in the current formula)
-
-**Example**: If cost per round is $5 (500 cents) and rounds is 2:
-- Total Amount = 500 × 2 = 1000 cents ($10)
 
 ---
 
@@ -78,7 +75,7 @@ The total payment amount is calculated on the backend from the Media record:
 ### Complete Payment Flow
 
 ```
-User fills form (reward, rounds, locations, questions, description, file)
+User fills form (offer, people, locations, questions, file)
     ↓
 User clicks "Pay" button
     ↓
@@ -157,7 +154,7 @@ PaymentService.createPaymentIntent(metadata, file)
 POST /api/media/payment-intent
     Body: FormData {
         file: File (required),
-        rounds: number,
+        audience_size: number,
         offer: string,
         from_date, to_date,
         location_selections or location_id,
@@ -185,7 +182,7 @@ Updates Media record:
     ↓
 PaymentService::createPaymentIntent(Media $media, Creator $creator)
     - Checks for existing pending payment for this media
-    - Calculates expected amount (server-side): cost per round × rounds
+    - Calculates expected amount (server-side): per-person price × people who can be reached
     - Creates Stripe PaymentIntent (metadata: media_id, creator_id, ...)
     - Creates Payment record (creator_id, media_id, status pending, amount, ...)
     - Returns client_secret and payment_id
@@ -237,7 +234,7 @@ POST /api/media/upload-after-payment
         payment_id: string,
         file: File (optional - only if not pre-uploaded),
         offer, from_date, to_date,
-        rounds: number,
+        audience_size: number,
         location_selections or location_id,
         questions: array,
         ...
@@ -291,7 +288,7 @@ Frontend navigates to campaigns (or profile) page
 1. **`calculateExpectedPaymentAmount(Media $media)`**
    - Calculates payment amount from Media record (server-side)
    - Returns: `['reward_amount_cents', 'platform_fee_cents', 'total_amount_cents']`
-   - Formula: cost per round (e.g. from `config('services.media.cost_per_round')` or fixed cents) × `rounds`; platform fee currently 0
+   - Formula: `(cost_per_round / target_views)` × `min(audience_size, active users)`, in cents; platform fee is 0. A positive total below Stripe's minimum is raised to that minimum. A cost of 0 stays free.
 
 2. **`createPaymentIntent(Media $media, Creator $creator)`**
    - Checks for existing pending payment for this media (prevents duplicates)
@@ -429,7 +426,7 @@ Frontend navigates to campaigns (or profile) page
 
 #### Flow
 
-1. Creator fills form (offer, rounds, dates, locations, questions, file)
+1. Creator fills form (offer, people, dates, locations, questions, file)
 2. `handlePayment()` called on "Pay" button click
 3. Validates form
 4. Calls `PaymentService.createPaymentIntent()`
@@ -718,10 +715,10 @@ failed
 
 ### Media Model (Payment-Related Fields)
 
-- `rounds`: Number of rounds (used with cost per round for total amount)
+- `audience_size`: Number of people to reach
 - `mime_type`: Set to 'pending' before upload
 - `size`: Set to 0 before upload
-- No `reward` field; pricing is cost per round from config × rounds
+- No `reward` field; pricing is the per-person price times the people who can be reached
 
 ---
 

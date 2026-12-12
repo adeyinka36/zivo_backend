@@ -32,7 +32,6 @@ class MediaResource extends JsonResource
             'file_name' => $this->file_name,
             'mime_type' => $this->mime_type,
             'media_type' => $this->media_type,
-            'rounds' => $this->rounds,
             'url' => $this->getFileUrl(),
             'description' => $this->description,
             'created_at' => $this->created_at,

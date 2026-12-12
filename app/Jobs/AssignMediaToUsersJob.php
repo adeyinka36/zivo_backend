@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Jobs\GenerateCampaignCodesJob;
 use App\Models\Media;
 use App\Models\User;
 use App\Models\UserAssignment;
@@ -70,51 +71,22 @@ class AssignMediaToUsersJob implements ShouldQueue
                 }
             }
 
-            $targetViews = (int) config('services.media.target_views', 10);
-            $currentRound = $media->rounds_completed + 1;
-            
-            if ($currentRound > $media->rounds) {
-                Log::info('All rounds completed for media', [
-                    'media_id' => $media->id,
-                    'total_rounds' => $media->rounds,
-                    'completed_rounds' => $media->rounds_completed,
-                ]);
+            if ($media->audience_assigned_at !== null) {
                 return;
             }
 
-            $watchedCount = $media->watchedByUsers()->count();
-            $roundsCompleted = (int) floor($watchedCount / $targetViews);
-            
-            if ($roundsCompleted >= $currentRound) {
-                Log::info('Current round already completed, will assign next round on next job run', [
-                    'media_id' => $media->id,
-                    'current_round' => $currentRound,
-                    'rounds_completed' => $roundsCompleted,
-                    'watched_count' => $watchedCount,
-                ]);
-                return;
-            }
-
-            $desiredCount = $targetViews;
-            $currentCount = $media->assignments()->where('current', true)->count();
-            $neededCount = max(0, $desiredCount - $currentCount);
-
-            if ($neededCount === 0) {
-                Log::info('Media already has sufficient assignments', [
-                    'media_id' => $media->id,
-                    'current_count' => $currentCount,
-                    'desired_count' => $desiredCount,
-                ]);
-                return;
-            }
-
-            $assignedUserIds = $media->assignments()->pluck('user_id')->toArray();
-            // Creators are separate from users, so no need to exclude creator_id
+            $desiredCount = $media->audienceTarget();
+            $assignedUserIds = $media->assignments()->pluck('user_id')->all();
+            $neededCount = max(0, $desiredCount - count($assignedUserIds));
             $excludeUserIds = $assignedUserIds;
 
-            $selectedUsers = $this->selectUsers($media, $neededCount, $excludeUserIds);
+            $activeCount = User::query()->where('active', true)->count();
+            $selectedUsers = $desiredCount >= $activeCount
+                ? $this->selectUsersWithoutLocation($media, $neededCount, $excludeUserIds)
+                : $this->selectUsers($media, $neededCount, $excludeUserIds);
 
             if (empty($selectedUsers)) {
+                $media->forceFill(['audience_assigned_at' => now()])->save();
                 Log::warning('No eligible users found for media assignment', [
                     'media_id' => $media->id,
                     'needed_count' => $neededCount,
@@ -124,10 +96,13 @@ class AssignMediaToUsersJob implements ShouldQueue
 
             $this->createAssignments($media, $selectedUsers);
 
+            $media->forceFill(['audience_assigned_at' => now()])->save();
+            GenerateCampaignCodesJob::dispatch($media->id);
+
             Log::info('Media assigned to users successfully', [
                 'media_id' => $media->id,
                 'assigned_count' => count($selectedUsers),
-                'total_assignments' => $currentCount + count($selectedUsers),
+                'desired_count' => $desiredCount,
             ]);
 
         } catch (Throwable $e) {
@@ -252,7 +227,6 @@ class AssignMediaToUsersJob implements ShouldQueue
         }
 
         $query = User::query()
-            ->whereNotIn('id', $excludeUserIds)
             ->where('active', true)
             ->whereNotNull('latitude')
             ->whereNotNull('longitude')
@@ -268,6 +242,10 @@ class AssignMediaToUsersJob implements ShouldQueue
                 ) <= ?",
                 [$centerLatitude, $centerLongitude, $centerLatitude, $radiusKm]
             );
+
+        if ($excludeUserIds !== []) {
+            $query->whereNotIn('id', $excludeUserIds);
+        }
 
         return $query
             ->limit($limit)
@@ -288,9 +266,10 @@ class AssignMediaToUsersJob implements ShouldQueue
         int $neededCount,
         array $excludeUserIds
     ): array {
-        $query = User::query()
-            ->whereNotIn('id', $excludeUserIds)
-            ->where('active', true);
+        $query = User::query()->where('active', true);
+        if ($excludeUserIds !== []) {
+            $query->whereNotIn('id', $excludeUserIds);
+        }
 
         return $query
             ->inRandomOrder()
@@ -310,21 +289,13 @@ class AssignMediaToUsersJob implements ShouldQueue
     {
         DB::transaction(function () use ($media, $users) {
             foreach ($users as $userData) {
-                $userId = $userData['id'];
-
-                $hasCurrentMedia = UserAssignment::where('user_id', $userId)
-                    ->where('current', true)
-                    ->exists();
-
-                $isCurrent = !$hasCurrentMedia;
-
                 UserAssignment::updateOrCreate(
                     [
-                        'user_id' => $userId,
+                        'user_id' => $userData['id'],
                         'media_id' => $media->id,
                     ],
                     [
-                        'current' => $isCurrent,
+                        'current' => true,
                     ]
                 );
             }

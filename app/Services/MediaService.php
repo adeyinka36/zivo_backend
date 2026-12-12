@@ -48,7 +48,7 @@ class MediaService
             'path' => $path,
             'disk' => $disk,
             'description' => $metadata['description'] ?? null,
-            'rounds' => $metadata['rounds'] ?? 1,
+            'audience_size' => (int) ($metadata['audience_size'] ?? 1),
         ]);
 
 
@@ -191,7 +191,7 @@ class MediaService
             'path' => 'pending',
             'disk' => 'pending',
             'offer' => $data['offer'] ?? null,
-            'rounds' => $data['rounds'],
+            'audience_size' => (int) ($data['audience_size'] ?? 1),
             'from_date' => isset($data['from_date']) ? $data['from_date'] : null,
             'to_date' => isset($data['to_date']) ? $data['to_date'] : null,
             'payment_status' => 'pending',

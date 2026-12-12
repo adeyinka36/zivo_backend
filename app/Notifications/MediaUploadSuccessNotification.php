@@ -42,7 +42,7 @@ class MediaUploadSuccessNotification extends Notification
             ->line('Great news! Your media has been successfully uploaded and is now live on ZI-VO.')
             ->line('**Media Details:**')
             ->line('• **Title:** ' . $mediaDescription)
-            ->line('• **Rounds:** ' . $this->media->rounds)
+            ->line('• **People:** ' . number_format((int) $this->media->audience_size))
             ->line('Your media is now available for viewers to watch and engage with.')
             ->line('**Next Steps:**')
             ->line('To track your upload and view its performance, please refresh the profile page and check the "My Uploads" section. You\'ll be able to see all your uploaded media and monitor their progress there.')

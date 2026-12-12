@@ -40,7 +40,7 @@ class UploadAfterPaymentRequest extends FormRequest
             'offer' => 'required|string|max:255',
             'tags' => 'nullable|array|max:10',
             'tags.*' => 'string|max:255|regex:/^[a-zA-Z0-9\s\-_#]+$/',
-            'rounds' => 'required|integer|min:1|max:1000000',
+            'audience_size' => 'required|integer|min:1|max:1000000',
             'questions' => 'nullable|array|max:20',
             'questions.*.question' => 'required|string|max:50',
             'questions.*.answer' => 'required|string|max:38|regex:/^[a-zA-Z0-9\s]+$/',
@@ -115,10 +115,10 @@ class UploadAfterPaymentRequest extends FormRequest
                     return;
                 }
 
-                $frontendRounds = (int) $this->input('rounds');
+                $requestedAudience = (int) $this->input('audience_size');
 
-                if ($frontendRounds !== (int) $media->rounds) {
-                    $validator->errors()->add('rounds', 'Rounds value does not match the payment record. Please refresh and try again.');
+                if ($requestedAudience !== (int) $media->audience_size) {
+                    $validator->errors()->add('audience_size', 'Number of people does not match the payment record. Please refresh and try again.');
                 }
             }
 
@@ -162,10 +162,10 @@ class UploadAfterPaymentRequest extends FormRequest
             'offer.required' => 'Offer is required.',
             'offer.max' => 'Offer cannot exceed 255 characters.',
 
-            'rounds.required' => 'Number of rounds is required.',
-            'rounds.integer' => 'Rounds must be a valid number.',
-            'rounds.min' => 'Rounds must be at least 1.',
-            'rounds.max' => 'Rounds cannot exceed 1,000,000.',
+            'audience_size.required' => 'Number of people is required.',
+            'audience_size.integer' => 'Number of people must be a whole number.',
+            'audience_size.min' => 'At least 1 person is required.',
+            'audience_size.max' => 'Number of people cannot exceed 1,000,000.',
 
             'from_date.required' => 'Valid from date is required.',
             'from_date.date' => 'Valid from date must be a valid date.',

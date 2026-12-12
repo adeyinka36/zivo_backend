@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Media;
 use App\Models\Payment;
 use App\Models\Creator;
+use App\Models\User;
 use App\Repositories\PaymentRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -46,8 +47,11 @@ class PaymentService
         }
 
         $costPerRound = (float) config('services.media.cost_per_round', 0.25);
-        $rounds = (int) $media->rounds;
-        $totalAmountCents = (int) round($costPerRound * 100 * $rounds);
+        $peoplePerRound = max(1, (int) config('services.media.target_views', 10));
+        $requested = (int) $media->audience_size;
+        $available = User::query()->where('active', true)->count();
+        $billable = min($requested, $available);
+        $totalAmountCents = (int) round(($costPerRound / $peoplePerRound) * 100 * $billable);
 
         $minimumCents = (int) config('stripe.minimum_amount', 50);
         if ($totalAmountCents < $minimumCents) {
@@ -191,7 +195,7 @@ class PaymentService
                 'expected_amount_cents' => $expectedTotalCents,
                 'actual_amount_cents' => $actualAmountCents,
                 'difference_cents' => $actualAmountCents - $expectedTotalCents,
-                'media_rounds' => $media->rounds,
+                'audience_size' => $media->audience_size,
             ]);
 
             $this->paymentLogger->logSecurityEvent('payment_amount_mismatch', [

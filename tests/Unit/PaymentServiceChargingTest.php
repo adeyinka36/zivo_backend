@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Models\Creator;
 use App\Models\Media;
+use App\Models\User;
 use App\Services\PaymentService;
 use Tests\TestCase;
 
@@ -19,7 +20,7 @@ class PaymentServiceChargingTest extends TestCase
         $creator = Creator::factory()->create();
         $media = Media::factory()->create([
             'creator_id' => $creator->id,
-            'rounds' => 4,
+            'audience_size' => 4,
         ]);
 
         $paymentService = $this->app->make(PaymentService::class);
@@ -48,8 +49,9 @@ class PaymentServiceChargingTest extends TestCase
             'stripe.minimum_amount' => 50,
         ]);
 
+        User::factory()->create(['active' => true]);
         $media = Media::factory()->make([
-            'rounds' => 1,
+            'audience_size' => 1,
         ]);
 
         $paymentService = $this->app->make(PaymentService::class);

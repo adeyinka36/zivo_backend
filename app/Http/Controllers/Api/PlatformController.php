@@ -45,8 +45,8 @@ class PlatformController extends Controller
                 'media' => [
                     'target_views' => (int) ($mediaConfig['target_views'] ?? 10),
                     'cost_per_round' => (float) ($mediaConfig['cost_per_round'] ?? 0.25),
-                    'min_rounds' => (int) ($mediaConfig['min_rounds'] ?? 1),
-                    'max_rounds' => (int) ($mediaConfig['max_rounds'] ?? 1000000),
+                    'min_audience' => (int) ($mediaConfig['min_audience'] ?? 1),
+                    'max_audience' => (int) ($mediaConfig['max_audience'] ?? 1000000),
                     'min_campaign_days' => (int) ($mediaConfig['min_campaign_days'] ?? 1),
                     'max_campaign_days' => (int) ($mediaConfig['max_campaign_days'] ?? 365),
                     'max_upload_size_mb' => (int) ($mediaConfig['max_upload_size_mb'] ?? 500),

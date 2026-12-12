@@ -34,8 +34,7 @@ class DiscoverCampaignResource extends JsonResource
             'description' => $media->description,
             'from_date' => $media->from_date,
             'to_date' => $media->to_date,
-            'rounds' => $media->rounds,
-            'rounds_completed' => $media->rounds_completed,
+            'audience_size' => $media->audience_size,
             'listed_at' => $media->created_at,
         ];
     }

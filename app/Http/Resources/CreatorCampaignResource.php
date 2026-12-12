@@ -17,8 +17,7 @@ class CreatorCampaignResource extends JsonResource
     public function toArray($request): array
     {
         /** @var Media $this */
-        $targetViewsPerRound = (int) config('services.media.target_views', 10);
-        $totalTargetViews = $this->rounds * $targetViewsPerRound;
+        $totalTargetViews = $this->audienceTarget();
 
         $codes = $this->codes()->with('user')->orderBy('created_at')->get();
         $totalCodes = $codes->count();
@@ -48,10 +47,8 @@ class CreatorCampaignResource extends JsonResource
             'offer' => $this->offer,
             'from_date' => $this->from_date,
             'to_date' => $this->to_date,
-            'rounds' => $this->rounds,
-            'rounds_completed' => $this->rounds_completed,
+            'audience_size' => $totalTargetViews,
             'view_count' => $this->view_count,
-            'target_views_per_round' => $targetViewsPerRound,
             'total_target_views' => $totalTargetViews,
             'campaign_completed' => (bool) $this->campaign_completed,
             'target_reached_at' => $this->target_reached_at,
