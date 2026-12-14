@@ -85,7 +85,12 @@ class MaintainCampaignsJob implements ShouldQueue
             ->whereNotNull('to_date')
             ->where('from_date', '<=', $now)
             ->where('to_date', '>=', $now)
-            ->whereNull('audience_assigned_at')
+            ->whereNotNull('audience_size')
+            ->where('audience_size', '>', 0)
+            ->whereColumn('view_count', '<', 'audience_size')
+            ->whereRaw(
+                '(select count(*) from user_assignments where user_assignments.media_id = media.id) < media.audience_size'
+            )
             ->each(fn (Media $media) => AssignMediaToUsersJob::dispatch($media->id));
     }
 

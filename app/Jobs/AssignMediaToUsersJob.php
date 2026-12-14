@@ -71,13 +71,17 @@ class AssignMediaToUsersJob implements ShouldQueue
                 }
             }
 
-            if ($media->audience_assigned_at !== null) {
+            $desiredCount = $media->audienceTarget();
+            if ($desiredCount <= 0 || (int) $media->view_count >= $desiredCount) {
                 return;
             }
 
-            $desiredCount = $media->audienceTarget();
             $assignedUserIds = $media->assignments()->pluck('user_id')->all();
-            $neededCount = max(0, $desiredCount - count($assignedUserIds));
+            $neededCount = $desiredCount - count($assignedUserIds);
+            if ($neededCount <= 0) {
+                return;
+            }
+
             $excludeUserIds = $assignedUserIds;
 
             $activeCount = User::query()->where('active', true)->count();
@@ -86,7 +90,6 @@ class AssignMediaToUsersJob implements ShouldQueue
                 : $this->selectUsers($media, $neededCount, $excludeUserIds);
 
             if (empty($selectedUsers)) {
-                $media->forceFill(['audience_assigned_at' => now()])->save();
                 Log::warning('No eligible users found for media assignment', [
                     'media_id' => $media->id,
                     'needed_count' => $neededCount,
