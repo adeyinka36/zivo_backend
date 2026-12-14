@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Job for sending push notifications when media becomes current or is removed as current
+ * Job for sending a push when a user is assigned media.
  */
 class SendCurrentMediaNotificationJob implements ShouldQueue
 {
@@ -47,16 +47,19 @@ class SendCurrentMediaNotificationJob implements ShouldQueue
             return;
         }
 
-        if ($this->type === 'assigned') {
-            $assignment = UserAssignment::where('user_id', $this->userId)
-                ->where('media_id', $this->mediaId)
-                ->where('current', true)
-                ->first();
-            
-            $notificationService->sendCurrentMediaAssigned($user, $media, $assignment);
-        } elseif ($this->type === 'removed') {
-            $notificationService->sendCurrentMediaRemoved($user, $media);
+        if ($this->type !== 'assigned') {
+            return;
         }
+
+        $assignment = UserAssignment::where('user_id', $this->userId)
+            ->where('media_id', $this->mediaId)
+            ->first();
+
+        if (! $assignment) {
+            return;
+        }
+
+        $notificationService->sendCurrentMediaAssigned($user, $media, $assignment);
     }
 
     /**

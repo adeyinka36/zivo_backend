@@ -15,59 +15,21 @@ class UserAssignment extends Model
     protected $fillable = [
         'user_id',
         'media_id',
-        'current',
     ];
 
-    protected $casts = [
-        'current' => 'boolean',
-    ];
-
-    /**
-     * Boot the model and register event listeners
-     */
     protected static function boot(): void
     {
         parent::boot();
 
         static::created(function (UserAssignment $assignment) {
-            if ($assignment->current === true) {
-                $user = $assignment->user;
-                
-                if ($user && $user->push_notifications) {
-                    SendCurrentMediaNotificationJob::dispatch(
-                        $assignment->user_id,
-                        $assignment->media_id,
-                        'assigned'
-                    );
-                }
-            }
-        });
+            $user = $assignment->user;
 
-        static::updated(function (UserAssignment $assignment) {
-            if ($assignment->wasChanged('current') && $assignment->current === true) {
-                $user = $assignment->user;
-
-                if ($user && $user->push_notifications) {
-                    SendCurrentMediaNotificationJob::dispatch(
-                        $assignment->user_id,
-                        $assignment->media_id,
-                        'assigned'
-                    );
-                }
-            }
-        });
-
-        static::deleted(function (UserAssignment $assignment) {
-            if ($assignment->current === true) {
-                $user = $assignment->user ?? User::find($assignment->user_id);
-                
-                if ($user && $user->push_notifications) {
-                    SendCurrentMediaNotificationJob::dispatch(
-                        $assignment->user_id,
-                        $assignment->media_id,
-                        'removed'
-                    );
-                }
+            if ($user && $user->push_notifications) {
+                SendCurrentMediaNotificationJob::dispatch(
+                    $assignment->user_id,
+                    $assignment->media_id,
+                    'assigned'
+                );
             }
         });
     }
@@ -82,4 +44,3 @@ class UserAssignment extends Model
         return $this->belongsTo(Media::class);
     }
 }
-

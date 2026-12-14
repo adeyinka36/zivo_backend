@@ -52,7 +52,6 @@ class MarkMediaWatchedJobTest extends TestCase
         UserAssignment::create([
             'user_id' => $user->id,
             'media_id' => $media->id,
-            'current' => true,
         ]);
 
         (new MarkMediaWatchedJob($media->id, $user->id))->handle(app(MediaWatchService::class));

@@ -39,7 +39,6 @@ class DiscardRewardTest extends TestCase
         UserAssignment::create([
             'user_id' => $user->id,
             'media_id' => $media->id,
-            'current' => true,
         ]);
 
         MediaUserWatched::create([
@@ -64,7 +63,6 @@ class DiscardRewardTest extends TestCase
         $this->assertDatabaseHas('user_assignments', [
             'user_id' => $user->id,
             'media_id' => $media->id,
-            'current' => true,
         ]);
 
         $this->assertSame(3, $media->fresh()->view_count);

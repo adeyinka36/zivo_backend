@@ -289,15 +289,10 @@ class AssignMediaToUsersJob implements ShouldQueue
     {
         DB::transaction(function () use ($media, $users) {
             foreach ($users as $userData) {
-                UserAssignment::updateOrCreate(
-                    [
-                        'user_id' => $userData['id'],
-                        'media_id' => $media->id,
-                    ],
-                    [
-                        'current' => true,
-                    ]
-                );
+                UserAssignment::updateOrCreate([
+                    'user_id' => $userData['id'],
+                    'media_id' => $media->id,
+                ]);
             }
         });
     }

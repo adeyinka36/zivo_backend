@@ -38,7 +38,6 @@ class AssignedMediaQuizPayloadTest extends TestCase
         UserAssignment::create([
             'user_id' => $user->id,
             'media_id' => $media->id,
-            'current' => true,
         ]);
 
         $response = $this->actingAs($user)->getJson('/api/v1/media');
@@ -70,7 +69,6 @@ class AssignedMediaQuizPayloadTest extends TestCase
         UserAssignment::create([
             'user_id' => $user->id,
             'media_id' => $media->id,
-            'current' => true,
         ]);
 
         MediaUserWatched::create([

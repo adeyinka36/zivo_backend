@@ -139,9 +139,6 @@ class NotificationService
         return $this->sendToExpo($payload, $user->id);
     }
 
-    /**
-     * Send notification when media becomes current for user
-     */
     public function sendCurrentMediaAssigned(User $user, Media $media, ?\App\Models\UserAssignment $assignment = null): bool
     {
         if (!$this->canSendNotification($user)) {
@@ -167,7 +164,7 @@ class NotificationService
             'title' => '🎬 New Media Available!',
             'body' => $body,
             'data' => [
-                'type' => 'current_media_assigned',
+                'type' => 'media_assigned',
                 'mediaId' => $media->id,
                 'mediaName' => Str::limit($media->description ?? 'Media', 15, '...'),
                 'expiresAt' => $expirationTime ? $expirationTime->toIso8601String() : null,
@@ -192,32 +189,6 @@ class NotificationService
         $expiration = $expirationTime instanceof \Carbon\Carbon ? $expirationTime : \Carbon\Carbon::parse($expirationTime);
         
         return $expiration->format('M j, Y \a\t g:i A');
-    }
-
-    /**
-     * Send notification when current media is removed for user
-     */
-    public function sendCurrentMediaRemoved(User $user, Media $media): bool
-    {
-        if (!$this->canSendNotification($user)) {
-            return false;
-        }
-
-        $payload = [
-            'to' => $user->push_token,
-            'title' => 'Media No Longer Available',
-            'body' => 'Your assigned media is no longer available',
-            'data' => [
-                'type' => 'current_media_removed',
-                'mediaId' => $media->id,
-                'mediaName' => Str::limit($media->description ?? 'Media', 15, '...'),
-                'screen' => 'explore'
-            ],
-            'sound' => 'default',
-            'badge' => 1
-        ];
-
-        return $this->sendToExpo($payload, $user->id);
     }
 
     /**
