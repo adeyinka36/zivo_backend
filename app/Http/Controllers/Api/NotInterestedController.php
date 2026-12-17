@@ -13,19 +13,14 @@ use Illuminate\Http\Request;
 
 class NotInterestedController extends Controller
 {
-    public function store(Request $request, string $media, NotInterestedService $notInterested): JsonResponse
+    public function store(Request $request, Media $media, NotInterestedService $notInterested): JsonResponse
     {
         $user = $request->user();
         if (! $user instanceof User) {
             return ErrorResponse::make('Unauthorized. User authentication required.', 401);
         }
 
-        $post = Media::query()->find($media);
-        if ($post === null) {
-            return ErrorResponse::make('Post not found.', 404);
-        }
-
-        $notInterested->decline($user, $post);
+        $notInterested->decline($user, $media);
 
         return SuccessResponse::make('You will not see this post again.');
     }
