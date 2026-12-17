@@ -52,7 +52,7 @@ class MediaController extends Controller
             ->where('size', '>', 0)
             ->where('campaign_completed', false)
             ->where('mime_type', '!=', 'pending')
-            ->with(['creator', 'questions'])
+            ->with(['creator.categories', 'locations', 'questions'])
             ->latest()
             ->paginate(20);
 

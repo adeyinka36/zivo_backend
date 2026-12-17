@@ -6,6 +6,7 @@ use App\Jobs\GenerateCampaignCodesJob;
 use App\Models\Media;
 use App\Models\User;
 use App\Models\UserAssignment;
+use App\Models\UserNotInterested;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -82,7 +83,12 @@ class AssignMediaToUsersJob implements ShouldQueue
                 return;
             }
 
-            $excludeUserIds = $assignedUserIds;
+            $declinedUserIds = UserNotInterested::query()
+                ->where('media_id', $media->id)
+                ->pluck('user_id')
+                ->all();
+
+            $excludeUserIds = array_values(array_unique(array_merge($assignedUserIds, $declinedUserIds)));
 
             $activeCount = User::query()->where('active', true)->count();
             $selectedUsers = $desiredCount >= $activeCount

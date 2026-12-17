@@ -81,6 +81,8 @@ class CreatorAuthController extends Controller
                 'email_verified_at' => now(),
             ]);
 
+            $creator->categories()->sync($validated['category_ids']);
+
             if ($file !== null) {
                 $disk = app()->environment('testing') ? 'public' : 's3';
                 $path = 'creators_documents/' . $creator->id . '/' . $file->hashName();

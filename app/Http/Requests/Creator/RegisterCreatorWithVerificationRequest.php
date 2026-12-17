@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Creator;
 
 use App\Models\Creator;
+use App\Services\CategoryCatalog;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class RegisterCreatorWithVerificationRequest extends FormRequest
@@ -41,11 +43,20 @@ class RegisterCreatorWithVerificationRequest extends FormRequest
             'postcode' => ['required', 'string', 'max:12', 'regex:/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i'],
             'phone' => ['nullable', 'string', 'max:20'],
             'business_photo' => ['nullable', 'file', 'mimes:jpeg,jpg,png,heic,heif', 'max:5120'],
+            'category_ids' => ['required', 'array', 'min:'.$this->minCategories(), 'max:'.$this->maxCategories()],
+            'category_ids.*' => [
+                'required',
+                'uuid',
+                'distinct',
+                Rule::exists('categories', 'id')->where(fn ($query) => $query->where('active', true)),
+            ],
         ];
     }
 
     protected function prepareForValidation(): void
     {
+        app(CategoryCatalog::class)->sync();
+
         if ($this->filled('email')) {
             $this->merge(['email' => mb_strtolower($this->input('email'))]);
         }
@@ -83,6 +94,23 @@ class RegisterCreatorWithVerificationRequest extends FormRequest
 
             'business_photo.mimes' => 'Business photo must be a JPEG, PNG, or HEIC.',
             'business_photo.max' => 'Business photo must not exceed 5MB.',
+
+            'category_ids.required' => 'Choose at least one type of business.',
+            'category_ids.array' => 'Choose at least one type of business.',
+            'category_ids.min' => 'Choose at least '.$this->minCategories().' type of business.',
+            'category_ids.max' => 'Choose up to '.$this->maxCategories().' types of business.',
+            'category_ids.*.exists' => 'Choose a valid type of business.',
+            'category_ids.*.distinct' => 'Each type of business can only be chosen once.',
         ];
+    }
+
+    private function minCategories(): int
+    {
+        return max(1, (int) config('business_categories.min_selection', 1));
+    }
+
+    private function maxCategories(): int
+    {
+        return max($this->minCategories(), (int) config('business_categories.max_selection', 5));
     }
 }

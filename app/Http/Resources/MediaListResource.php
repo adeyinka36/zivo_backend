@@ -45,9 +45,46 @@ class MediaListResource extends JsonResource
             'thumbnail' => $this->getThumbnailUrl(),
             'uploader_id' => $this->creator_id,
             'uploader_username' => $this->whenLoaded('creator', fn() => $this->creator->business_name),
+            'category_names' => $this->categoryNames(),
+            'place_name' => $this->placeName(),
             'view_count' => $this->view_count,
             'question' => $question ? new QuestionResource($question) : null,
         ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function categoryNames(): array
+    {
+        $creator = $this->relationLoaded('creator') ? $this->creator : null;
+        if ($creator === null || ! $creator->relationLoaded('categories')) {
+            return [];
+        }
+
+        return $creator->categories->pluck('name')->filter()->values()->all();
+    }
+
+    private function placeName(): ?string
+    {
+        if ($this->relationLoaded('locations') && $this->locations->isNotEmpty()) {
+            $name = $this->locations->pluck('region_name')->filter()->first();
+
+            return $name ? (string) $name : null;
+        }
+
+        $selections = $this->location_selections;
+        if (! is_array($selections)) {
+            return null;
+        }
+
+        foreach ($selections as $row) {
+            if (is_array($row) && ($row['type'] ?? null) === 'city' && ! empty($row['identifier'])) {
+                return (string) $row['identifier'];
+            }
+        }
+
+        return null;
     }
 
     public function with(Request $request): array

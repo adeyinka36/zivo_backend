@@ -5,8 +5,10 @@ use App\Http\Controllers\Api\CompaniesHouseController;
 use App\Http\Controllers\Api\CreatorAuthController;
 use App\Http\Controllers\Api\CreatorCampaignController;
 use App\Http\Controllers\Api\CreatorImpersonationController;
+use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\MediaController;
+use App\Http\Controllers\Api\NotInterestedController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PlatformController;
 use App\Http\Controllers\Api\ProfileController;
@@ -49,6 +51,8 @@ Route::prefix('v1')->group(function () {
     Route::get('/auth/callback', [SocialAuthController::class, 'callback']);
 
     // Creator routes (public)
+    Route::get('/categories', [CategoryController::class, 'index']);
+
     Route::post('/creators/register', [CreatorAuthController::class, 'register']);
     Route::post('/creators/register-with-verification', [CreatorAuthController::class, 'registerWithVerification']);
     Route::post('/creators/login', [CreatorAuthController::class, 'login']);
@@ -86,6 +90,8 @@ Route::prefix('v1')->group(function () {
         Route::get('media/{id}', [MediaController::class, 'show']);
         Route::delete('media/{id}', [MediaController::class, 'destroy'])->middleware('ensure.creator');
         Route::post('media-watched/{media}', [MediaController::class, 'markAsWatched'])
+            ->middleware('ensure.user');
+        Route::post('media/{media}/not-interested', [NotInterestedController::class, 'store'])
             ->middleware('ensure.user');
 
         Route::get('payments/{paymentId}/status', [PaymentController::class, 'getPaymentStatus'])->middleware('ensure.creator');
